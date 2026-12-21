@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+apps/api/.env
+apps/api/.venv
+apps/api/data
+apps/api/tests
+apps/api/__pycache__
+apps/web/node_modules
+apps/web/.next
+.git
+.pytest_cache
+data
+*.db
+*.sqlite
+*.sqlite3
+*.log

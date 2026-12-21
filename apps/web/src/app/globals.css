@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-newsreader: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-devanagari: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #F7F5EF;
+    color: #16201B;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html.senior-mode {
+    font-size: 118%;
+  }
+
+  html.reduced-motion * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  body {
+    background-color: #F7F5EF;
+    color: #16201B;
+    font-family: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+    font-weight: 450;
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-newsreader), Georgia, serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #16201B;
+  }
+
+  h3 {
+    font-weight: 600;
+    color: #16201B;
+  }
+
+  /* Stronger visual weight for key serif numbers and metrics */
+  p.font-serif,
+  span.font-serif {
+    font-weight: 600;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #183D32;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom calm scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #F1EFE8;
+}
+::-webkit-scrollbar-thumb {
+  background: #B8C4B9;
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #789681;
+}
+
+/* Elevated editorial surface styling (crisp borders + whisper-soft depth) */
+.surface-card {
+  @apply bg-white border border-line rounded-lg;
+  box-shadow: 0 1px 3px rgba(22, 32, 27, 0.05), 0 1px 2px rgba(22, 32, 27, 0.03);
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-md bg-forest px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-forest-hover disabled:opacity-50 disabled:cursor-not-allowed;
+  box-shadow: 0 1px 2px rgba(24, 61, 50, 0.18);
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-forest/40 hover:bg-ivory-muted disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-terracotta {
+  @apply inline-flex items-center justify-center gap-2 rounded-md bg-terracotta px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50;
+}
+
+.input-field {
+  @apply w-full rounded-md border border-line bg-white px-3.5 py-2.5 text-sm font-medium text-ink placeholder:font-normal placeholder:text-ink-secondary/75 focus:border-forest focus:outline-none focus:ring-1 focus:ring-forest;
+}
+
+.label-text {
+  @apply block text-sm font-semibold text-ink mb-1.5;
+}
+
+/* Keep Newsreader display headings crisp inside dark banners too */
+.bg-forest h1,
+.bg-forest h2,
+.bg-forest h3,
+.bg-forest p.font-serif {
+  color: inherit;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}

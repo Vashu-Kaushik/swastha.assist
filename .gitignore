@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local database & private uploads
+*.db
+*.sqlite
+*.sqlite3
+apps/api/data/
+data/private_vault/
+
+# Testing & logs
+coverage/
+.pytest_cache/
+test-results/
+playwright-report/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

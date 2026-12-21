@@ -1,0 +1,54 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: swastha-db
+    environment:
+      POSTGRES_DB: swastha_assist
+      POSTGRES_USER: swastha
+      POSTGRES_PASSWORD: swastha_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - swastha_pgdata:/var/lib/postgresql/data
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swastha -d swastha_assist"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: ../../infrastructure/docker/api.Dockerfile
+    container_name: swastha-api
+    environment:
+      APP_ENV: development
+      DATABASE_URL: postgresql+psycopg://swastha:swastha_dev_password@db:5432/swastha_assist
+      JWT_SECRET_KEY: change_this_in_production_random_secret_key
+      DOCUMENT_SIGNING_KEY: change_this_in_production_signing_key
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      PRIVATE_STORAGE_DIR: /app/data/private_vault
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - swastha_vault:/app/data/private_vault
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: ../../infrastructure/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    container_name: swastha-web
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  swastha_pgdata:
+  swastha_vault:
