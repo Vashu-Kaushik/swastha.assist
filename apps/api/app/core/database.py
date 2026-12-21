@@ -10,22 +10,31 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
+# Normalize Neon/Supabase postgres:// or postgresql:// URLs to SQLAlchemy psycopg v3 driver
+db_url = settings.DATABASE_URL.strip()
+if db_url.startswith("postgres://"):
+    db_url = "postgresql+psycopg://" + db_url[len("postgres://") :]
+elif db_url.startswith("postgresql://") and "+psycopg" not in db_url:
+    db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
+
+is_sqlite = db_url.startswith("sqlite")
+
 # Ensure SQLite parent directory exists when using local file DB
-if settings.DATABASE_URL.startswith("sqlite:///"):
-    rel_path = settings.DATABASE_URL.replace("sqlite:///", "", 1)
+if db_url.startswith("sqlite:///"):
+    rel_path = db_url.replace("sqlite:///", "", 1)
     if rel_path != ":memory:":
         Path(rel_path).parent.mkdir(parents=True, exist_ok=True)
 
-connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
+connect_args = {"check_same_thread": False} if is_sqlite else {}
 engine = create_engine(
-    settings.DATABASE_URL,
+    db_url,
     connect_args=connect_args,
     pool_pre_ping=True,
     future=True,
 )
 
 # Enforce foreign keys on SQLite so CASCADE deletion and integrity mirror PostgreSQL
-if settings.is_sqlite:
+if is_sqlite:
     @event.listens_for(engine, "connect")
     def _set_sqlite_pragma(dbapi_connection, _connection_record):
         cursor = dbapi_connection.cursor()
