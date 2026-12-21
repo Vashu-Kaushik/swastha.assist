@@ -54,6 +54,17 @@ export function PublicFooter() {
               <li><Link href="/legal/accessibility" className="hover:text-white">Accessibility Statement</Link></li>
               <li><Link href="/legal/contact" className="hover:text-white">Contact & Support</Link></li>
             </ul>
+            <div className="mt-4 space-y-1 text-xs text-ivory/70">
+              <p className="font-semibold text-ivory/90">Vashu Kaushik</p>
+              <p>
+                <a href="tel:+918791201151" className="hover:text-white">+91 87912 01151</a>
+              </p>
+              <p>
+                <a href="mailto:vashu.kaushik2004@gmail.com" className="break-all hover:text-white">
+                  vashu.kaushik2004@gmail.com
+                </a>
+              </p>
+            </div>
           </div>
         </div>
 

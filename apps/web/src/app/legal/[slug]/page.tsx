@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, User } from 'lucide-react';
 import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
 
@@ -68,6 +68,51 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
             <p key={idx}>{p}</p>
           ))}
         </div>
+
+        {slug === 'contact' && (
+          <section className="surface-card mt-8 p-6 sm:p-8">
+            <p className="text-xs font-bold uppercase tracking-wider text-terracotta">
+              Project Creator &amp; Support Contact
+            </p>
+            <h2 className="mt-1 font-serif text-2xl font-semibold text-ink">
+              Get in touch with Swastha Assist
+            </h2>
+            <p className="mt-1.5 text-sm text-ink-secondary">
+              For feedback, feature suggestions, collaboration, or project inquiries, reach out directly:
+            </p>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-md border border-line bg-ivory/70 p-4">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-forest">
+                  <User className="h-3.5 w-3.5" /> Name
+                </p>
+                <p className="mt-2 text-sm font-semibold text-ink">Vashu Kaushik</p>
+              </div>
+
+              <a
+                href="tel:+918791201151"
+                className="block rounded-md border border-line bg-ivory/70 p-4 transition-colors hover:border-forest hover:bg-white"
+              >
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-forest">
+                  <Phone className="h-3.5 w-3.5" /> Mobile
+                </p>
+                <p className="mt-2 text-sm font-semibold text-ink">+91 87912 01151</p>
+              </a>
+
+              <a
+                href="mailto:vashu.kaushik2004@gmail.com"
+                className="block rounded-md border border-line bg-ivory/70 p-4 transition-colors hover:border-forest hover:bg-white"
+              >
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-forest">
+                  <Mail className="h-3.5 w-3.5" /> Email
+                </p>
+                <p className="mt-2 break-all text-sm font-semibold text-ink">
+                  vashu.kaushik2004@gmail.com
+                </p>
+              </a>
+            </div>
+          </section>
+        )}
       </main>
       <PublicFooter />
     </div>
