@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ClipboardCheck } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, ClipboardCheck, Loader2, Sparkles } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
 
@@ -40,26 +40,34 @@ export default function AssessmentsPage() {
   const [selectedSlug, setSelectedSlug] = useState<string>('healthy-sleep');
   const [answers, setAnswers] = useState<Record<string, string | number>>({});
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const resultRef = useRef<HTMLDivElement | null>(null);
   const [latestResult, setLatestResult] = useState<{
     score: number;
     max_score: number;
     band_label: string;
     scoring_explanation: string;
     recommendations: string[];
+    ai_guidance?: string | null;
   } | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (keepAnswers = false) => {
     const data = await apiFetch<QuestionnaireItem[]>('/assessments/questionnaires');
     setQuestionnaires(data);
     const active = data.find((q) => q.slug === selectedSlug) || data[0];
     if (active) {
       setSelectedSlug(active.slug);
-      setAnswers(active.draft_answers || {});
+      if (!keepAnswers) {
+        setAnswers(active.draft_answers || {});
+      }
     }
   }, [selectedSlug]);
 
   useEffect(() => {
-    load().catch(() => {});
+    load().catch((err) => {
+      setError(err instanceof Error ? err.message : 'Could not load assessments. Please sign in again.');
+    });
   }, [load]);
 
   const active = questionnaires.find((q) => q.slug === selectedSlug) || null;
@@ -69,21 +77,41 @@ export default function AssessmentsPage() {
     setAnswers(q.draft_answers || {});
     setLatestResult(null);
     setMessage('');
+    setError('');
   };
 
   const handleSave = async (submit: boolean) => {
     if (!active) return;
-    const res = await apiFetch<{ status: string; result?: typeof latestResult }>(
-      `/assessments/${active.slug}/save`,
-      { method: 'POST', body: JSON.stringify({ answers, submit }) }
-    );
-    if (submit && res.result) {
-      setLatestResult(res.result);
-      setMessage('Assessment submitted. Review your transparent score and educational guidance below.');
-    } else {
-      setMessage('Draft saved. You can return and finish anytime.');
+    setError('');
+    setMessage('');
+
+    if (submit && Object.keys(answers).length === 0) {
+      setError('Please answer at least a few questions before submitting your assessment.');
+      return;
     }
-    load();
+
+    setSubmitting(true);
+    try {
+      const res = await apiFetch<{ status: string; result?: typeof latestResult }>(
+        `/assessments/${active.slug}/save`,
+        { method: 'POST', body: JSON.stringify({ answers, submit }) }
+      );
+      if (submit && res.result) {
+        setLatestResult(res.result);
+        setMessage('Assessment submitted! Review your transparent score and personalized guidance below.');
+        await load(true);
+        setTimeout(() => {
+          resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      } else {
+        setMessage('Draft saved. You can return and finish anytime.');
+        await load(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit assessment. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -113,8 +141,15 @@ export default function AssessmentsPage() {
       </div>
 
       {message && (
-        <div className="rounded-md border border-status-success/30 bg-sage-light px-4 py-2.5 text-xs text-forest">
+        <div className="rounded-md border border-status-success/30 bg-sage-light px-4 py-2.5 text-xs font-medium text-forest">
           {message}
+        </div>
+      )}
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-md border border-status-error/30 bg-red-50 px-4 py-2.5 text-xs font-medium text-status-error">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -200,31 +235,66 @@ export default function AssessmentsPage() {
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-3 border-t border-line pt-5">
-              <button type="button" onClick={() => handleSave(false)} className="btn-secondary">
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+              <button type="button" disabled={submitting} onClick={() => handleSave(false)} className="btn-secondary">
                 Save Draft
               </button>
-              <button type="button" onClick={() => handleSave(true)} className="btn-primary">
-                Submit Assessment
+              <button type="button" disabled={submitting} onClick={() => handleSave(true)} className="btn-primary">
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" /> Scoring Assessment...
+                  </>
+                ) : (
+                  'Submit Assessment'
+                )}
               </button>
+              {Object.keys(answers).length > 0 && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setAnswers({});
+                    setLatestResult(null);
+                    setMessage('');
+                    setError('');
+                  }}
+                  className="text-xs font-medium text-ink-secondary hover:text-ink underline ml-auto"
+                >
+                  Clear form
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="space-y-5 lg:col-span-4">
+          <div ref={resultRef} className="space-y-5 lg:col-span-4">
             {latestResult && (
-              <section className="surface-card border-forest bg-sage-light/40 p-6">
+              <section className="surface-card border-2 border-forest bg-sage-light/40 p-6">
                 <div className="flex items-center gap-2 text-status-success">
                   <CheckCircle2 className="h-5 w-5" />
-                  <h3 className="font-serif text-xl text-ink">Latest Advisory</h3>
+                  <h3 className="font-serif text-xl font-semibold text-ink">Your Assessment Result</h3>
                 </div>
-                <p className="mt-3 font-serif text-4xl text-forest">
-                  {latestResult.score} <span className="text-base text-ink-secondary">/ {latestResult.max_score}</span>
+                <p className="mt-3 font-serif text-4xl font-semibold text-forest">
+                  {latestResult.score} <span className="text-base font-normal text-ink-secondary">/ {latestResult.max_score}</span>
                 </p>
-                <p className="mt-1 text-sm font-medium text-ink">{latestResult.band_label}</p>
-                <p className="mt-3 text-[11px] leading-relaxed text-ink-secondary">{latestResult.scoring_explanation}</p>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white">
+                  <div
+                    className="h-full rounded-full bg-forest transition-all duration-500"
+                    style={{ width: `${Math.min(100, Math.round((latestResult.score / (latestResult.max_score || 100)) * 100))}%` }}
+                  />
+                </div>
+                <p className="mt-2 text-sm font-semibold text-ink">{latestResult.band_label}</p>
+                <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">{latestResult.scoring_explanation}</p>
                 <ul className="mt-4 space-y-2 border-t border-line pt-3 text-xs leading-relaxed text-ink">
                   {latestResult.recommendations.map((rec, i) => <li key={i}>• {rec}</li>)}
                 </ul>
+                {latestResult.ai_guidance && (
+                  <div className="mt-4 rounded-md border border-forest/20 bg-white p-3.5 text-xs leading-relaxed text-ink">
+                    <p className="mb-1 inline-flex items-center gap-1.5 font-semibold text-forest">
+                      <Sparkles className="h-3.5 w-3.5" /> Personalized Swastha AI Tips
+                    </p>
+                    <p className="whitespace-pre-line text-ink-secondary">{latestResult.ai_guidance}</p>
+                  </div>
+                )}
               </section>
             )}
 

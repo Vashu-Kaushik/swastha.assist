@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.ai.safety import INDIA_CRISIS_HELPLINES, screen_distress_text
+from app.ai.service import _call_gemini
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.entities import (
@@ -322,7 +324,7 @@ def list_questionnaires(current_user: User = Depends(get_current_user), db: Sess
 
 
 @router.post("/assessments/{slug}/save")
-def save_or_submit_assessment(
+async def save_or_submit_assessment(
     slug: str,
     payload: AssessmentSaveRequest,
     current_user: User = Depends(get_current_user),
@@ -366,6 +368,23 @@ def save_or_submit_assessment(
     db.flush()
 
     scored = score_assessment(q.slug, payload.answers)
+
+    # Optionally enrich recommendations with live Gemini personalized guidance (graceful fallback)
+    settings = get_settings()
+    if settings.AI_PROVIDER in ("auto", "gemini") and settings.gemini_configured:
+        try:
+            prompt_query = (
+                f"A user completed the '{q.title}' worksheet with a non-clinical score of "
+                f"{scored['score']}/{scored['max_score']} ({scored['band_label']}). "
+                f"Their submitted answers: {payload.answers}. "
+                f"Give 3 short, practical, supportive, non-diagnostic next-step habits tailored to their exact answers. "
+                f"No markdown headers, max 90 words."
+            )
+            ai_summary = await _call_gemini(prompt_query, [], f"Assessment: {q.title}")
+            scored["ai_guidance"] = ai_summary.strip()
+        except Exception:
+            scored["ai_guidance"] = None
+
     res = AssessmentResult(
         response_id=resp.id,
         user_id=current_user.id,

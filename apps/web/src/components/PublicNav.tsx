@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Menu, X, Globe, Type } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandMark';
 import { useAuth } from '@/components/AuthProvider';
+import { ScrollProgressBar } from '@/components/MotionPrimitives';
 
 export function PublicNav() {
   const { user, locale, setLocale, seniorMode, toggleSeniorMode, t } = useAuth();
@@ -19,23 +20,24 @@ export function PublicNav() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ivory/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-editorial items-center justify-between px-5 lg:px-10">
-        <Link href="/" className="shrink-0" aria-label="Swastha Assist home">
-          <BrandLogo />
-        </Link>
+    <>
+      <header className="sticky top-0 z-40 border-b border-line bg-ivory/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-editorial items-center justify-between px-5 lg:px-10">
+          <Link href="/" className="shrink-0 transition-opacity hover:opacity-85" aria-label="Swastha Assist home">
+            <BrandLogo />
+          </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
-          {navLinks.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="whitespace-nowrap text-sm font-medium text-ink-secondary transition-colors hover:text-forest"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+          <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
+            {navLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="nav-glide-link whitespace-nowrap text-sm font-medium text-ink-secondary transition-colors hover:text-forest"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
           <button
@@ -134,6 +136,8 @@ export function PublicNav() {
           </nav>
         </div>
       )}
-    </header>
+      </header>
+      <ScrollProgressBar />
+    </>
   );
 }
