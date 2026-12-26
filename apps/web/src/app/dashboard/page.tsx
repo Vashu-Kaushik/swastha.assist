@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate, formatTimeLabel } from '@/lib/utils';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface DashboardSummary {
   greeting_name: string;
@@ -114,6 +115,9 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-7">
+      {/* Cross-pillar Swastha AI Daily Coaching */}
+      <AIRecommendationCard domain="dashboard" heading="Swastha AI · Your Daily Coaching" />
+
       {/* Greeting Header */}
       <div className="flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-end">
         <div>

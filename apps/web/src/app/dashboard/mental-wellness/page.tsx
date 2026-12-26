@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { PhoneCall, ShieldAlert, Wind } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface Practice {
   id: string;
@@ -108,6 +109,9 @@ export default function MentalWellnessPage() {
 
   return (
     <div className="space-y-8">
+      {/* AI Calm & Stress Coaching */}
+      <AIRecommendationCard domain="mental_wellness" heading="Swastha AI · Mindful Guidance" />
+
       <div className="border-b border-line pb-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-forest">Module 04 · Calm &amp; Support</p>
         <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">Mental Wellness</h1>

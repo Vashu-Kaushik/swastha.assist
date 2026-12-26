@@ -326,39 +326,132 @@ def calculate_safe_bmi_and_energy(
     }
 
 
-def generate_initial_plan_summary(profile) -> dict:
+def minutes_to_time(total_minutes: int) -> str:
+    wrapped = total_minutes % (24 * 60)
+    return f"{wrapped // 60:02d}:{wrapped % 60:02d}"
+
+
+def shift_template_activities(activities: list, wake_time: Optional[str]) -> list:
+    """Shift a routine template's start/end times to match the user's real wake-up time."""
+    if not wake_time or not activities:
+        return activities
+    base_start = time_to_minutes(activities[0][2])
+    target_start = time_to_minutes(wake_time)
+    delta = target_start - base_start
+    if abs(delta) < 5:
+        return activities
+    shifted = []
+    for title, cat, st, en in activities:
+        ns = minutes_to_time(time_to_minutes(st) + delta)
+        ne = minutes_to_time(time_to_minutes(en) + delta)
+        shifted.append((title, cat, ns, ne))
+    return shifted
+
+
+def estimate_food_expenditure(
+    food_budget: Optional[str],
+    monthly_budget_inr: Optional[int] = None,
+) -> dict:
+    """Return transparent household grocery expenditure benchmarks in INR."""
+    tier_map = {
+        "budget": (2800, 3500, "Budget-conscious"),
+        "moderate": (4800, 7000, "Moderate"),
+        "comfortable": (8500, 12000, "Comfortable"),
+        "flexible": (12500, 16000, "Flexible"),
+    }
+    low, high, label = tier_map.get((food_budget or "moderate").lower(), (4800, 7000, "Moderate"))
+    monthly = int(monthly_budget_inr) if monthly_budget_inr and monthly_budget_inr > 0 else round((low + high) / 2)
+    return {
+        "tier_label": label,
+        "monthly_inr": monthly,
+        "weekly_inr": round(monthly / 4.3),
+        "daily_inr": round(monthly / 30),
+        "note": "Approximate single-person Indian home-cooking reference estimate (varies by city & season).",
+    }
+
+
+def generate_initial_plan_summary(
+    profile,
+    *,
+    blood_group: Optional[str] = None,
+    allergies: Optional[List[str]] = None,
+    conditions: Optional[List[str]] = None,
+    medications: Optional[List[str]] = None,
+    height_cm: Optional[float] = None,
+    weight_kg: Optional[float] = None,
+) -> dict:
     """Transparent rule-based summary explaining what shaped the user's starter plan."""
     factors = []
     recommendations = []
 
     if profile.age_years is not None:
         if profile.age_years < 18:
-            factors.append("Age group: Adolescent (protective minor safeguards enabled)")
+            factors.append(f"Age: {profile.age_years} yrs (Minor safeguards enabled)")
             recommendations.append("Prioritize 8–9 hours of sleep, balanced meals, and joyful daily movement — no restrictive diets.")
         elif profile.age_years >= 60:
-            factors.append("Age group: Senior citizen (accessible pacing recommended)")
+            factors.append(f"Age: {profile.age_years} yrs (Senior-friendly pacing)")
             recommendations.append("Include gentle morning walks, chair yoga or mobility sessions, and organized medication reminders.")
         else:
-            factors.append("Age group: Adult")
-            recommendations.append("Balance work/study blocks with scheduled meal times and 25–30 minutes of movement.")
+            factors.append(f"Age: {profile.age_years} yrs (Adult)")
+            recommendations.append("Balance work/study blocks with scheduled meal times and 25–35 minutes of daily movement.")
+
+    if profile.region:
+        factors.append(f"State / UT: {profile.region}")
+    if blood_group:
+        factors.append(f"Blood group synced to Health Card: {blood_group}")
+    if profile.religion and profile.religion != "Prefer not to say":
+        factors.append(f"Cultural preference noted: {profile.religion}")
+
+    if profile.wake_time and profile.bedtime:
+        sleep_mins = calculate_duration_minutes(profile.bedtime, profile.wake_time)
+        sleep_hrs = round(sleep_mins / 60.0, 1)
+        factors.append(f"Sleep window: {profile.bedtime} → {profile.wake_time} ({sleep_hrs} hrs)")
+        if sleep_hrs < 7:
+            recommendations.append(f"Your planned sleep window is {sleep_hrs} hrs — consider winding down 30–45 minutes earlier toward 7–9 hrs.")
 
     if profile.shift_work:
         factors.append("Shift work enabled")
         recommendations.append("Use the Night-Shift routine template to protect daytime sleep and steady meal spacing.")
     elif profile.profession:
-        factors.append(f"Profession/status: {profile.profession}")
+        factors.append(f"Profession: {profile.profession}")
+    elif profile.work_status:
+        factors.append(f"Status: {profile.work_status}")
+
+    bmi_info = calculate_safe_bmi_and_energy(
+        age_years=profile.age_years,
+        height_cm=height_cm,
+        weight_kg=weight_kg,
+        gender=profile.gender,
+        activity_level=profile.activity_level,
+    )
+    if bmi_info.get("bmi"):
+        factors.append(f"Adult BMI context: {bmi_info['bmi']} kg/m²")
+
+    if allergies:
+        factors.append(f"Allergies flagged: {', '.join(allergies[:4])}")
+        recommendations.append(f"Check allergen labels carefully before trying recipes containing {', '.join(allergies[:3])}.")
+    if conditions:
+        factors.append(f"Conditions noted: {', '.join(conditions[:4])}")
+    if medications:
+        factors.append(f"Medications logged privately in Health Card: {len(medications)}")
 
     if profile.dietary_preference:
-        factors.append(f"Dietary preference: {profile.dietary_preference}")
-        recommendations.append(f"Meal suggestions are filtered to respect your {profile.dietary_preference} preference.")
+        factors.append(f"Diet: {profile.dietary_preference} · {profile.regional_cuisine or 'Pan-India'}")
+        recommendations.append(
+            f"Meals prioritize {profile.dietary_preference} choices adapted to {profile.regional_cuisine or 'Indian home cooking'}"
+            f" ({(profile.cooking_availability or '30_45_min').replace('_', ' ')})."
+        )
+
+    budget = estimate_food_expenditure(profile.food_budget, getattr(profile, "monthly_food_budget_inr", None))
+    factors.append(f"Grocery budget target: ₹{budget['monthly_inr']:,}/month (~₹{budget['weekly_inr']:,}/week)")
 
     if profile.fitness_experience:
-        factors.append(f"Fitness level: {profile.fitness_experience}")
+        factors.append(f"Activity: {profile.activity_level or 'moderate'} · Fitness: {profile.fitness_experience}")
         recommendations.append(f"Start with {profile.fitness_experience}-level workouts and Yoga Academy lessons.")
 
     goals = profile.wellness_goals_json or []
     if goals:
-        factors.append(f"Selected goals: {', '.join(goals[:4])}")
+        factors.append(f"Selected focuses ({len(goals)}): {', '.join(goals[:5])}")
 
     if not factors:
         factors.append("Default general wellness setup (you can update your profile anytime)")
@@ -366,5 +459,7 @@ def generate_initial_plan_summary(profile) -> dict:
     return {
         "influencing_factors": factors,
         "starter_recommendations": recommendations,
-        "method": "Transparent deterministic rules (non-clinical lifestyle planning)",
+        "food_expenditure": budget,
+        "bmi_context": bmi_info,
+        "method": "Transparent deterministic rules + optional live Gemini AI analysis (non-clinical wellness planning)",
     }

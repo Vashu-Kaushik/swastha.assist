@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, apiFetch } from '@/lib/api';
 import { formatTimeLabel } from '@/lib/utils';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface RoutineTemplate {
   key: string;
@@ -126,6 +127,9 @@ export default function RoutinePlannerPage() {
 
   return (
     <div className="space-y-7">
+      {/* AI Routine Optimization Card */}
+      <AIRecommendationCard domain="routine" heading="Swastha AI · Routine Optimizer" />
+
       <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-forest">Module 01 · Daily Rhythm</p>

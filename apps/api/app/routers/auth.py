@@ -43,10 +43,13 @@ from app.models.entities import (
     WellnessGoal,
     WorkoutLog,
 )
+from app.ai.service import _call_gemini
+from app.core.config import get_settings
 from app.services.wellness_engine import (
     ROUTINE_TEMPLATES,
     calculate_duration_minutes,
     generate_initial_plan_summary,
+    shift_template_activities,
 )
 
 router = APIRouter(tags=["Authentication & Profile"])
@@ -79,6 +82,7 @@ class ProfileUpdateRequest(BaseModel):
     date_of_birth: Optional[date] = None
     age_years: Optional[int] = Field(default=None, ge=5, le=120)
     gender: Optional[str] = None
+    religion: Optional[str] = None
     region: Optional[str] = None
     profession: Optional[str] = None
     work_status: Optional[str] = None
@@ -92,6 +96,7 @@ class ProfileUpdateRequest(BaseModel):
     regional_cuisine: Optional[str] = None
     cooking_availability: Optional[str] = None
     food_budget: Optional[str] = None
+    monthly_food_budget_inr: Optional[int] = Field(default=None, ge=500, le=200000)
     physical_limitations: Optional[str] = None
     guardian_consent_confirmed: Optional[bool] = None
     guardian_name: Optional[str] = None
@@ -109,10 +114,15 @@ class ProfileUpdateRequest(BaseModel):
 class OnboardingRequest(ProfileUpdateRequest):
     height_cm: Optional[float] = Field(default=None, ge=50, le=250)
     weight_kg: Optional[float] = Field(default=None, ge=15, le=300)
+    blood_group: Optional[str] = None
     allergies: List[str] = Field(default_factory=list)
     existing_conditions: List[str] = Field(default_factory=list)
     medications: List[str] = Field(default_factory=list)
+    no_known_allergies: bool = False
+    no_existing_conditions: bool = False
+    no_current_medications: bool = False
     dietary_restrictions: Optional[str] = None
+    strict_validation: bool = False
     create_starter_routine: bool = True
 
 
@@ -132,6 +142,7 @@ def _serialize_user(db: Session, user: User) -> dict:
             "date_of_birth": str(profile.date_of_birth) if profile and profile.date_of_birth else None,
             "age_years": profile.age_years if profile else None,
             "gender": profile.gender if profile else None,
+            "religion": profile.religion if profile else None,
             "region": profile.region if profile else None,
             "profession": profile.profession if profile else None,
             "work_status": profile.work_status if profile else None,
@@ -145,6 +156,8 @@ def _serialize_user(db: Session, user: User) -> dict:
             "regional_cuisine": profile.regional_cuisine if profile else None,
             "cooking_availability": profile.cooking_availability if profile else None,
             "food_budget": profile.food_budget if profile else None,
+            "monthly_food_budget_inr": profile.monthly_food_budget_inr if profile else None,
+            "blood_group": hp.blood_group if hp else None,
             "physical_limitations": profile.physical_limitations if profile else None,
             "is_minor": profile.is_minor if profile else False,
             "guardian_consent_confirmed": profile.guardian_consent_confirmed if profile else False,
@@ -425,11 +438,11 @@ def update_profile(
         current_user.full_name = payload.full_name.strip()
 
     for field in (
-        "date_of_birth", "age_years", "gender", "region", "profession", "work_status",
+        "date_of_birth", "age_years", "gender", "religion", "region", "profession", "work_status",
         "work_hours_per_day", "shift_work", "wake_time", "bedtime", "activity_level",
         "fitness_experience", "dietary_preference", "regional_cuisine", "cooking_availability",
-        "food_budget", "physical_limitations", "guardian_consent_confirmed", "guardian_name",
-        "wellness_goals_json", "bio",
+        "food_budget", "monthly_food_budget_inr", "physical_limitations", "guardian_consent_confirmed",
+        "guardian_name", "wellness_goals_json", "bio",
     ):
         val = getattr(payload, field)
         if val is not None:
@@ -451,7 +464,7 @@ def update_profile(
 
 
 @router.post("/onboarding/complete")
-def complete_onboarding(
+async def complete_onboarding(
     payload: OnboardingRequest,
     request: Request,
     current_user: User = Depends(get_current_user),
@@ -473,6 +486,59 @@ def complete_onboarding(
             (today.month, today.day) < (payload.date_of_birth.month, payload.date_of_birth.day)
         )
 
+    # Strict server-side mandatory validation when initiated from the full onboarding wizard
+    if payload.strict_validation:
+        missing = []
+        if not (payload.full_name or "").strip():
+            missing.append("Full name")
+        if age_val is None:
+            missing.append("Age")
+        if not (payload.language or "").strip():
+            missing.append("Preferred language")
+        if not (payload.gender or "").strip():
+            missing.append("Gender")
+        if not (payload.blood_group or "").strip():
+            missing.append("Blood group")
+        if not (payload.religion or "").strip():
+            missing.append("Religion / Cultural background")
+        if not (payload.region or "").strip():
+            missing.append("State / UT")
+        if not (payload.work_status or "").strip():
+            missing.append("Status")
+        if not (payload.wake_time or "").strip():
+            missing.append("Typical wake-up time")
+        if not (payload.bedtime or "").strip():
+            missing.append("Typical bedtime")
+        if not (payload.activity_level or "").strip():
+            missing.append("Activity level")
+        if not (payload.fitness_experience or "").strip():
+            missing.append("Fitness experience")
+        if not payload.height_cm:
+            missing.append("Height (cm)")
+        if not payload.weight_kg:
+            missing.append("Weight (kg)")
+        if not payload.no_known_allergies and not [a for a in payload.allergies if a.strip()]:
+            missing.append("Allergies (or select 'No known allergies')")
+        if not payload.no_existing_conditions and not [c for c in payload.existing_conditions if c.strip()]:
+            missing.append("Existing conditions (or select 'None')")
+        if not payload.no_current_medications and not [m for m in payload.medications if m.strip()]:
+            missing.append("Current medications (or select 'None')")
+        if not (payload.dietary_preference or "").strip():
+            missing.append("Dietary preference")
+        if not (payload.regional_cuisine or "").strip():
+            missing.append("Regional cuisine")
+        if not (payload.cooking_availability or "").strip():
+            missing.append("Cooking time available")
+        if not (payload.food_budget or "").strip():
+            missing.append("Typical grocery budget")
+        if not payload.wellness_goals_json:
+            missing.append("At least one wellness focus")
+        if missing:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please complete all required fields: " + ", ".join(missing),
+            )
+
     is_minor = (age_val is not None and age_val < 18)
     if is_minor and (payload.allergies or payload.existing_conditions or payload.medications or payload.height_cm or payload.weight_kg):
         if not payload.guardian_consent_confirmed:
@@ -485,11 +551,11 @@ def complete_onboarding(
         current_user.full_name = payload.full_name.strip()
 
     for field in (
-        "date_of_birth", "gender", "region", "profession", "work_status",
+        "date_of_birth", "gender", "religion", "region", "profession", "work_status",
         "work_hours_per_day", "shift_work", "wake_time", "bedtime", "activity_level",
         "fitness_experience", "dietary_preference", "regional_cuisine", "cooking_availability",
-        "food_budget", "physical_limitations", "guardian_consent_confirmed", "guardian_name",
-        "wellness_goals_json", "bio",
+        "food_budget", "monthly_food_budget_inr", "physical_limitations", "guardian_consent_confirmed",
+        "guardian_name", "wellness_goals_json", "bio",
     ):
         val = getattr(payload, field)
         if val is not None:
@@ -503,8 +569,8 @@ def complete_onboarding(
     if payload.ai_context_consent is not None:
         prefs.ai_context_consent = payload.ai_context_consent
 
-    if payload.height_cm or payload.weight_kg:
-        hp = db.query(HealthProfile).filter(HealthProfile.user_id == current_user.id).first()
+    hp = db.query(HealthProfile).filter(HealthProfile.user_id == current_user.id).first()
+    if payload.height_cm or payload.weight_kg or payload.blood_group:
         if not hp:
             hp = HealthProfile(user_id=current_user.id)
             db.add(hp)
@@ -512,16 +578,19 @@ def complete_onboarding(
             hp.height_cm = payload.height_cm
         if payload.weight_kg:
             hp.weight_kg = payload.weight_kg
+        if payload.blood_group:
+            hp.blood_group = payload.blood_group.strip()
 
-    for a in payload.allergies:
-        if a.strip():
-            db.add(Allergy(user_id=current_user.id, allergen=a.strip()))
-    for c in payload.existing_conditions:
-        if c.strip():
-            db.add(MedicalCondition(user_id=current_user.id, condition_name=c.strip()))
-    for m in payload.medications:
-        if m.strip():
-            db.add(Medication(user_id=current_user.id, name=m.strip()))
+    clean_allergies = [] if payload.no_known_allergies else [a.strip() for a in payload.allergies if a.strip()]
+    clean_conditions = [] if payload.no_existing_conditions else [c.strip() for c in payload.existing_conditions if c.strip()]
+    clean_medications = [] if payload.no_current_medications else [m.strip() for m in payload.medications if m.strip()]
+
+    for a in clean_allergies:
+        db.add(Allergy(user_id=current_user.id, allergen=a))
+    for c in clean_conditions:
+        db.add(MedicalCondition(user_id=current_user.id, condition_name=c))
+    for m in clean_medications:
+        db.add(Medication(user_id=current_user.id, name=m))
 
     if is_minor and payload.guardian_consent_confirmed:
         db.add(ConsentRecord(
@@ -531,7 +600,7 @@ def complete_onboarding(
             notes=f"Guardian: {payload.guardian_name or 'Confirmed via onboarding'}",
         ))
 
-    # Optionally generate a starter routine based on profile
+    # Generate starter routine DYNAMICALLY shifted to the user's real wake_time!
     if payload.create_starter_routine and db.query(Routine).filter(Routine.user_id == current_user.id).count() == 0:
         if profile.shift_work:
             tkey = "night_shift"
@@ -548,15 +617,67 @@ def complete_onboarding(
         else:
             tkey = "office_professional"
         tmpl = ROUTINE_TEMPLATES[tkey]
+        acts = shift_template_activities(tmpl["activities"], profile.wake_time if not profile.shift_work else None)
         r = Routine(user_id=current_user.id, name=f"My {tmpl['label']} Routine", template_type=tkey, is_active=True)
         db.add(r)
         db.flush()
-        for idx, (title, cat, st, en) in enumerate(tmpl["activities"]):
+        for idx, (title, cat, st, en) in enumerate(acts):
             db.add(RoutineActivity(
                 routine_id=r.id, user_id=current_user.id, title=title, category=cat,
                 start_time=st, end_time=en, duration_minutes=calculate_duration_minutes(st, en),
                 sort_order=idx,
             ))
+
+    plan_summary = generate_initial_plan_summary(
+        profile,
+        blood_group=payload.blood_group,
+        allergies=clean_allergies,
+        conditions=clean_conditions,
+        medications=clean_medications,
+        height_cm=payload.height_cm or (hp.height_cm if hp else None),
+        weight_kg=payload.weight_kg or (hp.weight_kg if hp else None),
+    )
+
+    # Optionally analyze onboarding data with Gemini AI and store crisp non-clinical note on Health Card
+    ai_analysis = None
+    settings_now = get_settings()
+    if settings_now.AI_PROVIDER in ("auto", "gemini") and settings_now.gemini_configured:
+        try:
+            prompt = (
+                f"Analyze this Swastha Assist user's onboarding wellness profile (non-clinical lifestyle planning ONLY; "
+                f"never diagnose, never prescribe, never give weight-loss deficits for minors):\n"
+                f"- Name: {current_user.full_name}, Age: {age_val}, Minor: {is_minor}, Gender: {profile.gender}, State: {profile.region}\n"
+                f"- Blood group: {payload.blood_group or 'Not specified'}, Status: {profile.work_status}, Profession: {profile.profession or 'Not specified'}\n"
+                f"- Wake: {profile.wake_time}, Bedtime: {profile.bedtime}, Activity: {profile.activity_level}, Fitness: {profile.fitness_experience}\n"
+                f"- Height: {payload.height_cm} cm, Weight: {payload.weight_kg} kg\n"
+                f"- Allergies: {clean_allergies or 'None reported'}, Conditions: {clean_conditions or 'None reported'}, Medications: {clean_medications or 'None reported'}\n"
+                f"- Diet: {profile.dietary_preference}, Regional cuisine: {profile.regional_cuisine}, Cooking time: {profile.cooking_availability}\n"
+                f"- Estimated grocery budget: Rs {plan_summary['food_expenditure']['monthly_inr']}/month\n"
+                f"- Focus goals: {profile.wellness_goals_json}\n\n"
+                f"Write a warm, clear, practical 4-bullet starter analysis covering (1) Routine & Sleep, "
+                f"(2) Regional Diet & Budget, (3) Safe Movement, and (4) Health Card summary reminder. Max 130 words, no markdown headers."
+            )
+            ai_analysis = (await _call_gemini(prompt, [], "Onboarding Profile Analysis")).strip()
+            plan_summary["ai_analysis"] = ai_analysis
+            if hp:
+                hp.relevant_history = (
+                    f"User-entered onboarding profile summary (NOT clinically verified; reviewed {date.today()}):\n"
+                    f"State: {profile.region or '—'} · Blood Group: {hp.blood_group or '—'} · "
+                    f"Diet: {profile.dietary_preference or '—'} ({profile.regional_cuisine or '—'}) · "
+                    f"Allergies: {', '.join(clean_allergies) if clean_allergies else 'None reported'} · "
+                    f"Conditions: {', '.join(clean_conditions) if clean_conditions else 'None reported'} · "
+                    f"Medications: {', '.join(clean_medications) if clean_medications else 'None reported'}."
+                )
+        except Exception:
+            plan_summary["ai_analysis"] = None
+
+    if not ai_analysis and hp and not hp.relevant_history:
+        hp.relevant_history = (
+            f"User-entered onboarding profile summary (NOT clinically verified; saved {date.today()}): "
+            f"State: {profile.region or '—'} · Blood Group: {hp.blood_group or '—'} · "
+            f"Diet: {profile.dietary_preference or '—'} ({profile.regional_cuisine or '—'}) · "
+            f"Allergies: {', '.join(clean_allergies) if clean_allergies else 'None reported'}."
+        )
 
     current_user.onboarding_completed = True
     db.commit()
@@ -567,7 +688,7 @@ def complete_onboarding(
     )
     return {
         "user": _serialize_user(db, current_user),
-        "plan_summary": generate_initial_plan_summary(profile),
+        "plan_summary": plan_summary,
     }
 
 

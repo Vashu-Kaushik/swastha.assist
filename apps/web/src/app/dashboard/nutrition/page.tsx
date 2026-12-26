@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BookOpen, Clock, Heart, Leaf, Plus, RefreshCw, Search, ShoppingBasket, Trash2, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { MacroRing } from '@/components/MacroRing';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface NutritionMetrics {
   eligible_for_adult_bmi: boolean;
@@ -381,6 +382,9 @@ export default function NutritionPage() {
           </button>
         </div>
       )}
+
+      {/* AI Regional Diet, Budget & 4-Cuisine Recommendations */}
+      <AIRecommendationCard domain="nutrition" heading="Swastha AI · Diet, State Cuisine & Budget Guide" />
 
       {/* MyFitnessPal / HealthifyMe inspired Circular Macro Ring */}
       {diary && (

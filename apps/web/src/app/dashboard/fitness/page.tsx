@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Clock, Pause, Play, RotateCcw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface Exercise {
   id: string;
@@ -119,6 +120,9 @@ export default function FitnessYogaPage() {
 
   return (
     <div className="space-y-9">
+      {/* AI Movement & Yoga Coaching */}
+      <AIRecommendationCard domain="fitness" heading="Swastha AI · Movement & Yoga Suggestions" />
+
       <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-forest">Module 03 · Movement &amp; Practice</p>

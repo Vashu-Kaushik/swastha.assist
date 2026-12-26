@@ -6,6 +6,7 @@ import { API_BASE, apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
 import { UserAvatar } from '@/components/UserAvatar';
 import { useAuth } from '@/components/AuthProvider';
+import { AIRecommendationCard } from '@/components/AIRecommendationCard';
 
 interface HealthCardData {
   abdm_notice: string;
@@ -212,6 +213,13 @@ export default function HealthCardPage() {
 
       {statusMsg && <div className="no-print rounded-md border border-status-success/30 bg-sage-light px-4 py-2.5 text-xs text-forest">{statusMsg}</div>}
       {errMsg && <div className="no-print rounded-md border border-status-error/30 bg-red-50 px-4 py-2.5 text-xs text-status-error">{errMsg}</div>}
+
+      {/* AI Health Profile Summary (Non-Clinical) */}
+      <AIRecommendationCard
+        domain="health_card"
+        heading="Swastha AI · Personal Health Summary (Non-Clinical)"
+        className="no-print"
+      />
 
       {/* Printable Digital Health Card Identity Banner with Photo */}
       <section className="surface-card overflow-hidden border-forest/25">

@@ -435,3 +435,71 @@ def test_swastha_ai_recipe_and_hydration_actions(client: TestClient):
     assert action_w["payload"]["amount_ml"] == 500
     cf_w = client.post("/api/v1/assistant/confirm-action", headers=hdrs, json={"action_type": action_w["action_type"], "payload": action_w["payload"]})
     assert cf_w.status_code == 200
+
+
+def test_strict_onboarding_health_card_sync_and_domain_ai(client: TestClient):
+    hdrs, _, _ = _register_and_auth(client, "Strict User", "strict")
+
+    # Strict validation rejects missing mandatory fields
+    bad = client.post(
+        "/api/v1/onboarding/complete",
+        headers=hdrs,
+        json={"strict_validation": True, "full_name": "Strict User"},
+    )
+    assert bad.status_code == 400
+    assert "Please complete all required fields" in bad.json()["detail"]
+
+    # Complete strict onboarding with Indian state, blood group, religion, wake_time & budget
+    ok = client.post(
+        "/api/v1/onboarding/complete",
+        headers=hdrs,
+        json={
+            "strict_validation": True,
+            "full_name": "Ananya Sharma",
+            "age_years": 25,
+            "language": "en",
+            "gender": "female",
+            "blood_group": "O+",
+            "religion": "Hinduism",
+            "region": "Maharashtra",
+            "work_status": "working",
+            "wake_time": "07:30",
+            "bedtime": "23:30",
+            "activity_level": "moderate",
+            "fitness_experience": "beginner",
+            "height_cm": 162,
+            "weight_kg": 58,
+            "no_known_allergies": True,
+            "no_existing_conditions": True,
+            "no_current_medications": True,
+            "dietary_preference": "vegetarian",
+            "regional_cuisine": "Maharashtra Cuisine",
+            "cooking_availability": "30_45_min",
+            "food_budget": "moderate",
+            "monthly_food_budget_inr": 5000,
+            "wellness_goals_json": ["Improve sleep quality", "Budget-friendly Indian cooking"],
+            "create_starter_routine": True,
+        },
+    )
+    assert ok.status_code == 200, ok.text
+    plan = ok.json()["plan_summary"]
+    assert plan["food_expenditure"]["monthly_inr"] == 5000
+    assert any("O+" in f for f in plan["influencing_factors"])
+
+    # Blood group & height/weight synced to Digital Health Card
+    hc = client.get("/api/v1/health-records/card", headers=hdrs).json()
+    assert hc["profile"]["blood_group"] == "O+"
+    assert hc["profile"]["height_cm"] == 162
+
+    # Starter routine shifted to real wake_time (07:30)
+    routines = client.get("/api/v1/routines", headers=hdrs).json()
+    assert len(routines) == 1
+    assert routines[0]["activities"][0]["start_time"] == "07:30"
+
+    # Cross-pillar AI recommendations work across all 6 domains
+    for domain in ("dashboard", "routine", "nutrition", "fitness", "mental_wellness", "health_card"):
+        rec = client.post("/api/v1/ai/recommendations", headers=hdrs, json={"domain": domain})
+        assert rec.status_code == 200, f"{domain} failed: {rec.text}"
+        body = rec.json()
+        assert body["domain"] == domain
+        assert len(body["recommendations"]) >= 1

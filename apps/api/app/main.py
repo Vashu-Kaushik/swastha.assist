@@ -34,8 +34,10 @@ def _ensure_profile_columns() -> None:
             existing = {col["name"] for col in inspector.get_columns("user_profiles")}
             for col_name, col_type in [
                 ("bio", "TEXT"),
+                ("religion", "VARCHAR(80)"),
                 ("avatar_storage_key", "VARCHAR(255)"),
                 ("avatar_mime_type", "VARCHAR(60)"),
+                ("monthly_food_budget_inr", "INTEGER"),
             ]:
                 if col_name not in existing:
                     conn.execute(text(f"ALTER TABLE user_profiles ADD COLUMN {col_name} {col_type}"))
