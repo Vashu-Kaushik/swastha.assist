@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { PhoneCall, ShieldAlert, Wind } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
@@ -280,6 +281,15 @@ export default function MentalWellnessPage() {
               </li>
             ))}
           </ul>
+          <div className="mt-4 rounded border border-line bg-white p-3 text-xs">
+            <p className="font-semibold text-terracotta">Classical Perspective · Achara Rasayana (Ci1.4#30–35)</p>
+            <p className="mt-1 text-ink-secondary">
+              Calm speech, compassion, steady sleep, and balanced senses are framed traditionally as everyday mental renewal.
+            </p>
+            <Link href="/dashboard/charaka?tab=rasayana" className="mt-1.5 inline-block font-semibold text-forest underline">
+              Explore Behavioral Rasayana →
+            </Link>
+          </div>
         </section>
       </div>
     </div>

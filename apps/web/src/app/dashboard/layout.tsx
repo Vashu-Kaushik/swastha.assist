@@ -21,6 +21,7 @@ import {
   Menu,
   MessageSquareHeart,
   NotebookPen,
+  ScrollText,
   Settings,
   Shield,
   Sparkles,
@@ -82,6 +83,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       label: t.sidebar.explore,
       items: [
         { href: '/dashboard/healthy-kitchen', label: t.sidebar.healthyKitchen, icon: ChefHat },
+        { href: '/dashboard/charaka', label: t.sidebar.charakaSamhita, icon: ScrollText },
         { href: '/dashboard/know-yourself', label: t.sidebar.knowYourself, icon: Compass },
         { href: '/dashboard/advice-corner', label: t.sidebar.adviceCorner, icon: Activity },
         { href: '/dashboard/library', label: t.sidebar.healthLibrary, icon: BookOpen },

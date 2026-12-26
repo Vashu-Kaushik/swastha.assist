@@ -354,7 +354,9 @@ export default function NutritionPage() {
           <h1 className="mt-1 font-serif text-3xl font-semibold text-ink">Nutrition &amp; Food Diary</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             Track daily meals, protein, carbs, fats &amp; fiber — plus explore{' '}
-            <Link href="/dashboard/healthy-kitchen" className="font-semibold text-forest underline">Healthy Kitchen &amp; Challenges</Link>.
+            <Link href="/dashboard/healthy-kitchen" className="font-semibold text-forest underline">Healthy Kitchen &amp; Challenges</Link>{' '}
+            and{' '}
+            <Link href="/dashboard/charaka?tab=food" className="font-semibold text-terracotta underline">Charaka 9 Rules &amp; Pairing Checker</Link>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

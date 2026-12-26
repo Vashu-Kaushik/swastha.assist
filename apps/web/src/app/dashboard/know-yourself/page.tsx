@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Download, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { formatIndianDate } from '@/lib/utils';
@@ -173,6 +174,22 @@ export default function KnowYourselfPage() {
           </div>
         </section>
       </div>
+
+      {/* Classical Reflective Lens (Non-Labeling) */}
+      <section className="surface-card border-l-4 border-l-forest p-5">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-forest">Charaka Samhita Reflection Prompts · Sa4#36–40</p>
+            <p className="mt-1 text-xs text-ink-secondary">
+              Use <strong>Sattva</strong> (clarity), <strong>Rajas</strong> (urgency/drive), and <strong>Tamas</strong> (need for rest or inertia)
+              strictly as open-ended check-in questions — never as fixed personality boxes.
+            </p>
+          </div>
+          <Link href="/dashboard/charaka?tab=daily" className="btn-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs">
+            View Prompts &amp; 1/4-Step Habit Tool
+          </Link>
+        </div>
+      </section>
 
       {/* Reflection Timeline */}
       <section className="surface-card p-6">

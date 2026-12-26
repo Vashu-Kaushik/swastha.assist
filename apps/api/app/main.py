@@ -11,6 +11,7 @@ from app.core.database import Base, SessionLocal, engine
 from app.models import entities  # noqa: F401
 from app.routers import (
     auth,
+    charaka,
     content_ai,
     dashboard,
     ecosystem,
@@ -101,6 +102,7 @@ app.include_router(fitness_yoga.router, prefix=prefix)
 app.include_router(mental_reflections.router, prefix=prefix)
 app.include_router(health_card.router, prefix=prefix)
 app.include_router(content_ai.router, prefix=prefix)
+app.include_router(charaka.router, prefix=prefix)
 app.include_router(ecosystem.router, prefix=prefix)
 
 

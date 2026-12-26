@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -315,6 +316,17 @@ export default function RoutinePlannerPage() {
               </div>
             </section>
           )}
+
+          <section className="surface-card border-l-4 border-l-terracotta p-5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-terracotta">Charaka Samhita · Su7#36–37</p>
+            <h2 className="mt-1 font-serif text-lg text-ink">Quarter-Step Habit Change</h2>
+            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+              Instead of forcing an abrupt overnight overhaul, shift one habit by 25% every 2–3 days so your new routine sticks calmly.
+            </p>
+            <Link href="/dashboard/charaka?tab=daily" className="mt-2.5 inline-block text-xs font-semibold text-forest underline">
+              Open Dinacharya &amp; 1/4-Step Tracker →
+            </Link>
+          </section>
 
           <section className="surface-card p-6">
             <h2 className="font-serif text-xl text-ink">Lifestyle Templates</h2>

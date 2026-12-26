@@ -503,3 +503,80 @@ def test_strict_onboarding_health_card_sync_and_domain_ai(client: TestClient):
         body = rec.json()
         assert body["domain"] == domain
         assert len(body["recommendations"]) >= 1
+
+
+def test_charaka_endpoints_errata_fixes_and_safety_filters(client: TestClient):
+    ov = client.get("/api/v1/charaka/overview")
+    assert ov.status_code == 200
+    assert ov.json()["total_chapters_corrected"] == 120
+    ni = next(s for s in ov.json()["eight_sthanas"] if s["code"] == "Ni")
+    assert ni["chapters"] == 8
+    assert len(ov.json()["excluded_for_safety"]) >= 5
+
+    pr = client.get("/api/v1/charaka/principles")
+    assert pr.status_code == 200
+    gunas = pr.json()["twenty_gunas_corrected"]
+    assert len(gunas) == 10
+    assert gunas[0]["sanskrit_a"] == "Guru" and gunas[0]["english_a"] == "Heavy"
+    assert gunas[2]["sanskrit_a"] == "Shita" and gunas[2]["english_a"] == "Cold"
+    sweet = next(r for r in pr.json()["six_rasas"] if r["rasa"] == "Madhura")
+    assert "Earth" in sweet["elements"] and "Water" in sweet["elements"]
+
+    se = client.get("/api/v1/charaka/seasons")
+    assert se.status_code == 200
+    assert len(se.json()["seasons"]) == 6
+    assert se.json()["current_season"]["sanskrit"]
+
+    dl = client.get("/api/v1/charaka/daily-living")
+    assert dl.status_code == 200
+    assert len(dl.json()["thirteen_natural_urges"]) == 13
+    assert len(dl.json()["gradual_habit_change"]["steps"]) == 4
+
+    nw = client.get("/api/v1/charaka/nutrition-wisdom")
+    assert nw.status_code == 200
+    assert len(nw.json()["nine_rules_of_eating"]) == 9
+    assert len(nw.json()["eight_diet_variables"]) == 8
+    assert len(nw.json()["eighteen_antagonism_categories"]) == 18
+
+    rs = client.get("/api/v1/charaka/rasayana-and-herbs")
+    assert rs.status_code == 200
+    assert len(rs.json()["mahakashaya_groups"]) == 10
+    assert "anti-tussive" in rs.json()["mahakashaya_note"].lower()
+    assert len(rs.json()["medhya_rasayanas"]) == 4
+    # Ensure no heavy-metal/toxic dosing instructions leaked into consumer endpoints
+    raw_dump = (ov.text + pr.text + dl.text + nw.text + rs.text).lower()
+    assert "realgar" not in raw_dump or "excluded" in raw_dump
+    assert "orpiment" not in raw_dump or "excluded" in raw_dump
+
+    # Interactive Viruddha Ahara pairing checker: true matches + NO false positives
+    p1 = client.get("/api/v1/charaka/check-food-pairing?item_a=Milk&item_b=Fish").json()
+    assert p1["flagged"] is True and p1["matches"][0]["id"] == "milk_fish"
+    p2 = client.get("/api/v1/charaka/check-food-pairing?item_a=Milk&item_b=Sour%20citrus").json()
+    assert p2["flagged"] is True and p2["matches"][0]["id"] == "milk_sour_fruit"
+    p3 = client.get("/api/v1/charaka/check-food-pairing?item_a=Honey&item_b=Hot%20water").json()
+    assert p3["flagged"] is True and p3["matches"][0]["id"] == "honey_heated"
+    p4 = client.get("/api/v1/charaka/check-food-pairing?item_a=Curd&item_b=Night%20dinner").json()
+    assert p4["flagged"] is True and p4["matches"][0]["id"] == "curd_night"
+    # Must NOT falsely trigger garlic+radish as a milk conflict
+    fp = client.get("/api/v1/charaka/check-food-pairing?item_a=Garlic&item_b=Radish").json()
+    assert fp["flagged"] is False
+    safe = client.get("/api/v1/charaka/check-food-pairing?item_a=Rice&item_b=Moong%20dal").json()
+    assert safe["flagged"] is False
+
+
+def test_charaka_articles_seeded_and_rag_retrieval(client: TestClient):
+    arts = client.get("/api/v1/articles").json()
+    charaka_arts = [a for a in arts if a["slug"].startswith("charaka-")]
+    assert len(charaka_arts) == 8
+
+    hdrs, _, _ = _register_and_auth(client, "Charaka RAG User", "chr")
+    chat = client.post(
+        "/api/v1/assistant/chat",
+        headers=hdrs,
+        json={"message": "What does Charaka Samhita suggest for the current season Ritucharya?"},
+    )
+    assert chat.status_code == 200
+    msg = chat.json()["message"]
+    assert any("Charaka" in s["title"] or "Ritucharya" in s["title"] for s in msg["sources"])
+    assert msg["proposed_action"] is not None
+    assert msg["proposed_action"]["payload"]["href"] == "/dashboard/charaka"

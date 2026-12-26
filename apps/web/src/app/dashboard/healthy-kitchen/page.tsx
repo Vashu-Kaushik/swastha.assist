@@ -15,6 +15,15 @@ interface GunaGuide {
   }[];
 }
 
+interface CurrentSeason {
+  sanskrit: string;
+  name: string;
+  month_label: string;
+  dosha_note: string;
+  citation: string;
+  favor: string[];
+}
+
 interface ArticleItem {
   id: string;
   title: string;
@@ -37,6 +46,7 @@ const NATURAL_LIVING_CHALLENGES = [
 export default function HealthyKitchenPage() {
   const [gunaGuide, setGunaGuide] = useState<GunaGuide | null>(null);
   const [articles, setArticles] = useState<ArticleItem[]>([]);
+  const [currentSeason, setCurrentSeason] = useState<CurrentSeason | null>(null);
   const [completedChallenges, setCompletedChallenges] = useState<string[]>([]);
 
   useEffect(() => {
@@ -49,8 +59,10 @@ export default function HealthyKitchenPage() {
     Promise.all([
       apiFetch<GunaGuide>('/nutrition/traditional-guide'),
       apiFetch<ArticleItem[]>('/articles'),
-    ]).then(([g, arts]) => {
+      apiFetch<{ current_season: CurrentSeason }>('/charaka/seasons'),
+    ]).then(([g, arts, ch]) => {
       setGunaGuide(g);
+      setCurrentSeason(ch.current_season);
       setArticles(
         arts.filter((a) => ['healthy_kitchen', 'traditional_wellness', 'medicinal_plants', 'gardening'].includes(a.category))
       );
@@ -101,6 +113,36 @@ export default function HealthyKitchenPage() {
           />
         </div>
       </div>
+
+      {/* Current Season (Charaka Samhita Ritucharya) */}
+      {currentSeason && (
+        <section className="surface-card border-l-4 border-l-forest p-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-forest">
+                Charaka Samhita · Current Season ({currentSeason.citation})
+              </p>
+              <h2 className="mt-1 font-serif text-2xl text-ink">
+                {currentSeason.sanskrit} <span className="text-base font-normal text-terracotta">({currentSeason.name})</span>
+              </h2>
+              <p className="mt-1 text-xs text-ink-secondary">{currentSeason.month_label} · {currentSeason.dosha_note}</p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <Link href="/dashboard/charaka?tab=food" className="btn-secondary whitespace-nowrap px-3 py-1.5 text-xs">
+                Food-Pairing Checker
+              </Link>
+              <Link href="/dashboard/charaka?tab=seasons" className="btn-primary whitespace-nowrap px-3 py-1.5 text-xs">
+                All 6 Seasons →
+              </Link>
+            </div>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-ink-secondary sm:grid-cols-3">
+            {currentSeason.favor.map((f) => (
+              <li key={f} className="rounded border border-line bg-sage-light/30 px-3 py-2">{f}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* 7-Day Natural Living Practice Checklist (Satvic Movement inspired) */}
       <section className="surface-card p-6 lg:p-8">

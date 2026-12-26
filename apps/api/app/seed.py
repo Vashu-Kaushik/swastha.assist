@@ -652,7 +652,116 @@ def _seed_questionnaires(db: Session) -> None:
 
 
 def _seed_articles_and_knowledge(db: Session) -> None:
-    if db.query(Article).count() > 0:
+    if db.query(Article).filter(Article.slug == "elements-of-healthy-kitchen").first() is None:
+        _seed_core_articles_and_knowledge(db)
+    _seed_charaka_articles_and_knowledge(db)
+
+
+def _seed_charaka_articles_and_knowledge(db: Session) -> None:
+    """Idempotently seed 8 paraphrased, safety-filtered Charaka Samhita (Volume I)
+    reference articles into both the Health Library and Swastha AI RAG corpus.
+    """
+    charaka_articles = [
+        ("charaka-three-doshas-gunas-rasas",
+         "Charaka Samhita Foundations: Doshas, 20 Gunas & 6 Rasas",
+         "traditional_wellness", "all",
+         "Paraphrased overview of Vata, Pitta, Kapha, the properly aligned 10 opposite quality pairs, 6 tastes, and 4 types of Agni.",
+         "Classical Charaka Samhita describes health as dynamic equilibrium across bodily qualities rather than rigid labels (Su1, Su26, Vi6, Vi8).\n\n"
+         "**Three Doshas (Vata, Pitta, Kapha):** Vata (dry, light, mobile, cold) links to movement and rhythm; Pitta (hot, sharp, light) links to digestion and metabolism; Kapha (heavy, slow, smooth, stable) links to cohesion and endurance.\n\n"
+         "**Ten Pairs of Qualities (20 Gunas, corrected alignment):** Heavy–Light (Guru–Laghu), Slow–Sharp (Manda–Tikshna), Cold–Hot (Shita–Ushna), Unctuous–Dry (Snigdha–Ruksha), Smooth–Coarse (Slakshna–Khara), Dense–Liquid (Sandra–Drava), Soft–Hard (Mridu–Kathina), Stable–Mobile (Sthira–Sara), Subtle–Gross (Sukshma–Sthula), and Clear–Cloudy (Vishada–Picchila).\n\n"
+         "**Six Tastes (Rasas, Su1#66, Vi1#6):** Sweet (Earth + Water) calms Vata/Pitta; Sour (Earth + Fire) calms Vata; Salty (Water + Fire) calms Vata; Pungent (Fire + Air) calms Kapha; Bitter (Air + Space) calms Pitta/Kapha; Astringent (Air + Earth) calms Pitta/Kapha.\n\n"
+         "**Four Types of Agni (Vi6#12):** Regular (balanced), Intense (Pitta-leaning), Mild (Kapha-leaning), and Irregular (Vata-leaning).\n\n"
+         "*Historical cultural education only — not a diagnostic tool or medical prescription.*",
+         6, "Charaka Samhita (Classical Reference)", "Volume I study citations: Su1, Su26, Vi1, Vi6, Vi8 (paraphrased)", None),
+        ("charaka-ritucharya-six-seasons",
+         "Ritucharya: Seasonal Living Across India's 6 Seasons",
+         "traditional_wellness", "all",
+         "How Charaka Samhita (Su6, Su17#114) adapts everyday warm meals, hydration, activity, and hygiene across Hemanta, Sisira, Vasanta, Grisma, Varsa, and Sarad.",
+         "Charaka outlines six seasonal windows across the solar cycle — Adana (warming/drying: late winter, spring, summer) and Visarga (cooling/releasing: monsoon, autumn, early winter) (Su6#3-8).\n\n"
+         "- **Early & Late Winter (Hemanta & Sisira, Nov–Mar):** Favor warm cooked meals, dals, sesame, gentle movement, morning sun, and warm water.\n"
+         "- **Spring (Vasanta, Mar–May):** Accumulated Kapha rises; prefer lighter grains like barley and moong dal, leafy greens, and brisk morning activity.\n"
+         "- **Summer (Grisma, May–Jul):** Emphasize hydration, cooling gourds/melons, diluted buttermilk, shade, and gentle evening walks.\n"
+         "- **Monsoon (Varsa, Jul–Sep):** Digestion is gentler; prioritize filtered/boiled warm water, freshly cooked light soups, and thorough kitchen hygiene.\n"
+         "- **Autumn (Sarad, Sep–Nov):** Accumulated Pitta peaks under clear sun; favor mild, cooling sweet/lightly bitter vegetables and calm pacing.\n\n"
+         "*Modernized plant-forward summary — excludes historical wine/animal-meat prescriptions.*",
+         5, "Charaka Samhita (Classical Reference)", "Sutrasthana Ch. 6 & Su17#114 (paraphrased)", None),
+        ("charaka-dinacharya-natural-urges",
+         "Dinacharya, Moderate Exercise & 13 Natural Urges",
+         "traditional_wellness", "all",
+         "Morning-to-evening hygiene habits, safe exercise pacing cues (Su7#31-35), and respectful awareness of natural bodily urges (Su7#5-24).",
+         "Charaka's daily routine centers on gentle, repeatable habits: oral brushing and tongue cleaning, washing the face with clean water, optional warm oil self-massage (abhyanga) before bathing, and fresh clean clothing.\n\n"
+         "**Moderate Exercise (Su7#31-35):** Stop while energized — with light sweat and deeper steady breathing — rather than pushing to dizziness or severe exhaustion. Take it easy during fever, acute illness, or unhealed injury.\n\n"
+         "**Thirteen Natural Urges (Su7#5-24):** Habitually ignoring urges like urination, bowel movement, gas, sneezing, yawning, hunger, thirst, tears, sleep, or heavy breathing after exertion can add strain. Respond comfortably and safely — never force-induce vomiting or try DIY clinical cleansing at home.",
+         5, "Charaka Samhita (Classical Reference)", "Sutrasthana Ch. 5 & Ch. 7 (paraphrased)", None),
+        ("charaka-quarter-step-habit-change",
+         "Quarter-Step Habit Change: Charaka's Sustainable Routine Method",
+         "traditional_wellness", "all",
+         "Why gradual 1/4-increment habit shifts every 2–3 days (Su7#36-37) stick far better than extreme overnight overhauls.",
+         "In Sutrasthana 7#36-37, Charaka advises against abrupt all-or-nothing resets. Instead, taper an unhelpful habit in **one-quarter (25%) steps** while simultaneously introducing 25% of a healthier replacement, pausing 2–3 days between phases until the new habit settles naturally.\n\n"
+         "Example: shifting late-night scrolling or evening tea/coffee earlier by small steps across two weeks, pairing each step with a calm wind-down routine in Swastha Assist's Routine Planner.",
+         3, "Charaka Samhita (Classical Reference)", "Sutrasthana 7#36-37 (paraphrased)", None),
+        ("charaka-nine-rules-eating-diet-variables",
+         "Ahara Vidhi: 9 Rules of Eating, 8 Diet Variables & the 1/3 Rule",
+         "food_habits", "all",
+         "Mindful eating guidance from Vimanasthana (Vi1#21-24, Vi2#3) on warmth, portion awareness, pacing, and screen-free meals.",
+         "Charaka outlines nine practical eating guidelines (Vi1#24): eat warm freshly prepared food, include modest healthy fat, eat appropriate quantity, wait until the previous meal has digested, choose harmonious pairings, eat in calm clean surroundings, avoid eating too fast, avoid eating too slowly, and eat without distraction (no screens or hurried multitasking).\n\n"
+         "**The 1/3 Stomach Rule (Vi2#3):** Imagine leaving roughly one-third for solid food, one-third for fluids/soups, and one-third breathing room.\n\n"
+         "**Eight Variables of Dieting (Vi1#21-22):** Inherent food nature (Prakriti), cooking/processing (Karana), combinations (Samyoga), quantity (Rashi), region (Desha), timing/season (Kala), eating habits (Upayogasamstha), and individual familiarity (Upayokta / Oka-Satmya).",
+         5, "Charaka Samhita (Classical Reference)", "Vimanasthana Ch. 1–2 (paraphrased)", None),
+        ("charaka-viruddha-ahara-food-pairings",
+         "Viruddha Ahara: Understanding Traditional Incompatible Food Pairings",
+         "healthy_kitchen", "all",
+         "A balanced cultural guide to commonly cited Charaka food pairings (milk + fish, milk + sour fruits, heated honey, curd at night) beside honest modern nutrition context.",
+         "Charaka uses *Viruddha Ahara* (Su26) to describe foods, proportions, temperatures, or seasons thought to clash in digestion — across 18 broader categories including place, time, dose, and preparation.\n\n"
+         "Common household examples cited traditionally:\n"
+         "- **Milk + fish** (Su26#82): Cooling vs warming potency lore; modern science finds no acute toxicity without allergies, though heavy combos may bother sensitive stomachs.\n"
+         "- **Milk + sour fruits/citrus** (Su26#84): Acid curdles milk proteins (harmless nutritionally, occasionally uncomfortable if eaten rapidly).\n"
+         "- **Honey + high heat** (Su26#84): Stir honey only into lukewarm drinks; avoid heating strongly, and never give honey to infants under 12 months (botulism risk).\n"
+         "- **Honey + ghee in equal weight** (Su26#84): Traditional proportion caution (energy-dense sugar+fat blend).\n"
+         "- **Plain curd heavily at night** (Su7#61-62): Prefer light daytime diluted buttermilk (takra) if late curd triggers reflux or heaviness.\n\n"
+         "Use Swastha Assist's interactive pairing checker inside the Charaka Samhita hub to explore both classical and modern perspectives.",
+         5, "Charaka Samhita (Classical Reference)", "Sutrasthana Ch. 7 & Ch. 26 (paraphrased + modern note)", None),
+        ("charaka-achara-medhya-rasayana",
+         "Achara Rasayana & Medhya Herbs: Behavioral Renewal & Safety",
+         "traditional_wellness", "all",
+         "Timeless ethical and lifestyle habits for mental clarity (Ci1.4#30-35) plus an evidence-aware safety primer on 4 classical Medhya herbs.",
+         "While *Rasayana* is often mistaken only for tonics, Charaka concludes the chapter with **Achara (Behavioral) Rasayana** (Ci1.4#30-35): truthfulness, calm speech, freedom from chronic anger, steady sleep and activity, cleanliness, compassion toward elders and community, moderation, and alcohol-free living — attainable every day without buying supplements.\n\n"
+         "**Four Classical Medhya Herbs (Ci1.3#30-31):** Mandukaparni (gotu kola), Yashtimadhu (licorice), Guduchi (giloy), and Shankhapushpi are noted historically for calm focus. **Critical safety note:** Concentrated licorice can elevate blood pressure, and unsupervised giloy supplements have been linked in case reports to liver injury. Always consult a qualified doctor before taking herbal extracts alongside medications.",
+         4, "Charaka Samhita (Classical Reference)", "Cikitsisthana 1.3 & 1.4 (paraphrased + safety note)", None),
+        ("charaka-mahakashayas-yavagu-panchakarma",
+         "Mahakashayas, Kitchen Gruels (Yavagu) & Supervised Panchakarma Overview",
+         "medicinal_plants", "all",
+         "High-level educational guide to Charaka's 50 botanical categories (Su4), culinary-inspired gruels (Su2), and why Panchakarma belongs strictly under clinical supervision.",
+         "**50 Mahakashaya Categories (Su4):** Charaka organizes 500 classical herbs into 10 groups of 5 (50 functional themes such as vitalizers, appetizers, skin-supporting, cooling, warming, and age-sustaining). Note on source fidelity: Group VIII's detailed listing in the study handbook omits anti-tussive (#36).\n\n"
+         "**Kitchen-Safe Gruel Inspirations (Yavagu, Su2#17-33):** Warm rice-moong broth with ginger and cumin, barley-amla porridge, thin cumin buttermilk (takra), and puffed-rice hydration water offer gentle, nourishing meal ideas.\n\n"
+         "**6 Actions (Shad Upakrama, Su22) & Panchakarma (Su7#46-50):** Reducing/nourishing concepts and the 5 classical cleansing procedures (Vamana, Virechana, Basti, Nasya, Raktamokshana) are **strictly supervised clinical procedures** — never DIY home cleanses. Mineral/metal recipes and Kalpasthana evacuatives are intentionally excluded for safety.",
+         5, "Charaka Samhita (Classical Reference)", "Sutrasthana Ch. 2, Ch. 4, Ch. 7 & Ch. 22 (paraphrased)", None),
+    ]
+
+    for a in charaka_articles:
+        if db.query(Article).filter(Article.slug == a[0]).first() is None:
+            art = Article(
+                slug=a[0], title=a[1], category=a[2], audience=a[3],
+                summary=a[4], body_markdown=a[5], reading_minutes=a[6],
+                review_status="awaiting_clinical_review",
+                safety_note="Classical cultural & educational reference only — paraphrased with sutra citations. Not medical advice or prescription.",
+            )
+            db.add(art)
+            db.flush()
+            db.add(ArticleSource(article_id=art.id, organization=a[7], title=a[8], url=a[9]))
+        if db.query(KnowledgeDocument).filter(KnowledgeDocument.title == a[1]).first() is None:
+            db.add(KnowledgeDocument(
+                title=a[1],
+                category=a[2],
+                source_org=a[7],
+                source_url=a[9],
+                content=f"{a[4]}\n{a[5]}",
+                review_status="awaiting_clinical_review",
+            ))
+
+
+def _seed_core_articles_and_knowledge(db: Session) -> None:
+    if db.query(Article).filter(Article.slug == "elements-of-healthy-kitchen").first() is not None:
         return
 
     articles_data = [

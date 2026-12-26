@@ -35,6 +35,8 @@ const SUGGESTIONS = [
   'Build a university student daily routine',
   'How can I improve my sleep habits?',
   'How do Satvik, Rajsik, and Tamsik differ from nutrition science?',
+  'What does Charaka Samhita suggest for the current season (Ritucharya)?',
+  'Tell me about Viruddha Ahara food pairings like milk and sour fruit',
 ];
 
 export default function SwasthaAIPage() {

@@ -162,6 +162,14 @@ def _detect_proposed_action(query: str, matched_recipes: List[Recipe]) -> Option
             "requires_confirmation": False,
             "payload": {"href": "/dashboard/fitness"},
         }
+    if any(k in lowered for k in ["charaka", "ritucharya", "season", "dosha", "rasa", "guna", "agni", "viruddha", "food pairing", "milk and", "honey and", "curd at night", "achara", "mahakashaya", "yavagu", "panchakarma"]):
+        return {
+            "action_type": "navigate",
+            "label": "Open Charaka Samhita Reference Hub",
+            "description": "Explore seasonal Ritucharya guidance, 9 rules of eating, the food-pairing checker, and safe paraphrased sutra notes.",
+            "requires_confirmation": False,
+            "payload": {"href": "/dashboard/charaka"},
+        }
     return None
 
 
